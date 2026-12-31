@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>New Year 2027 — Dot-Matrix Sunrise</title>
+  <style>
+    :root {
+      --bg-outer: #07080d;
+      --frame-bg: #0c0e16;
+      --frame-border: rgba(255, 255, 255, 0.11);
+      --frame-shadow: 0 28px 80px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(255, 255, 255, 0.04);
+      --hud-bg: rgba(12, 14, 22, 0.72);
+      --hud-border: rgba(255, 255, 255, 0.14);
+      --hud-text: #eef1f7;
+      --hud-muted: #98a2b8;
+      --accent: #f6b25c;
+      --accent-soft: rgba(246, 178, 92, 0.2);
+
+      --editor-bg: #0a0c12;
+      --editor-header: #10131d;
+      --editor-border: rgba(255, 255, 255, 0.08);
+      --editor-gutter: #4a5368;
+      --editor-active-bg: rgba(246, 178, 92, 0.11);
+      --editor-active-border: #f6b25c;
+
+      /* Syntax highlighting tokens */
+      --tok-kw: #c792ea;
+      --tok-fn: #82aaff;
+      --tok-num: #f78c6c;
+      --tok-str: #c3e88d;
+      --tok-op: #89ddff;
+      --tok-var: #e6edf3;
+      --tok-com: #5c677d;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      background-color: var(--bg-outer);
+      color: var(--hud-text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: clamp(8px, 2vh, 22px);
+      background:
+        radial-gradient(circle at 50% 25%, rgba(40, 48, 86, 0.22), transparent 60%),
+        var(--bg-outer);
+    }
+
+    /* 9:16 Vertical Phone-style Frame */
+    .phone-frame {
+      position: relative;
+      width: min(440px, 100%, calc((100dvh - clamp(16px, 4vh, 44px)) * 9 / 16));
+      aspect-ratio: 9 / 16;
+      max-height: 100%;
+      background: var(--frame-bg);
+      border-radius: 26px;
+      border: 1px solid var(--frame-border);
+      box-shadow: var(--frame-shadow);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* Top ~66%: Interactive Canvas Scene */
+    .scene-region {
+      position: relative;
+      flex: 0 0 66%;
+      width: 100%;
+      overflow: hidden;
+      background: #070913;
+    }
+
+    #scene {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Floating Translucent HUD Bar */
+    .hud-bar {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: var(--hud-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--hud-border);
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+      direction: ltr; /* Keep timeline controls strictly LTR */
+    }
+
+    .hud-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--hud-text);
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.1s ease;
+    }
+
+    .hud-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    .hud-btn:active {
+      transform: scale(0.94);
+    }
+
+    .hud-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .hud-btn svg {
+      width: 14px;
+      height: 14px;
+      fill: currentColor;
+    }
+
+    .scrubber-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    input[type="range"].scrubber {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: linear-gradient(
+        to right,
+        var(--accent) 0%,
+        var(--accent) var(--progress, 0%),
+        rgba(255, 255, 255, 0.18) var(--progress, 0%),
+        rgba(255, 255, 255, 0.18) 100%
+      );
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].scrubber::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid var(--accent);
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"].scrubber::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    input[type="range"].scrubber::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid var(--accent);
+      box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .hud-readout {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      color: var(--hud-text);
+      white-space: nowrap;
+      flex-shrink: 0;
+      padding-left: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-readout .year-badge {
+      color: var(--accent);
+    }
+
+    /* Bottom ~34%: Code Inspector Panel */
+    .code-panel {
+      flex: 1 1 34%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--editor-bg);
+      border-top: 1px solid var(--editor-border);
+      direction: ltr; /* Code & line numbers always LTR */
+      text-align: left;
+    }
+
+    .code-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      background: var(--editor-header);
+      border-bottom: 1px solid var(--editor-border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--hud-muted);
+      flex-shrink: 0;
+    }
+
+    .code-tabs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .traffic-dots {
+      display: inline-flex;
+      gap: 5px;
+    }
+
+    .traffic-dots span {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      opacity: 0.8;
+    }
+
+    .traffic-dots span:nth-child(1) { background: #ff5f56; }
+    .traffic-dots span:nth-child(2) { background: #ffbd2e; }
+    .traffic-dots span:nth-child(3) { background: #27c93f; }
+
+    .code-filename {
+      color: #d6deeb;
+      font-weight: 600;
+    }
+
+    .code-phase {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .code-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: clamp(10px, 1.55vh, 11.5px);
+      line-height: 1.48;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+    }
+
+    .code-line {
+      display: flex;
+      align-items: baseline;
+      padding: 1px 12px 1px 0;
+      border-left: 2px solid transparent;
+      transition: background-color 0.18s ease, border-color 0.18s ease;
+      white-space: pre;
+    }
+
+    .code-line.active {
+      background: var(--editor-active-bg);
+      border-left-color: var(--editor-active-border);
+    }
+
+    .line-num {
+      width: 30px;
+      padding-right: 10px;
+      text-align: right;
+      color: var(--editor-gutter);
+      font-size: 10px;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .code-line.active .line-num {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .line-src {
+      flex: 1;
+      min-width: 0;
+      overflow-x: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Syntax token classes */
+    .kw { color: var(--tok-kw); }
+    .fn { color: var(--tok-fn); }
+    .num { color: var(--tok-num); }
+    .str { color: var(--tok-str); }
+    .op { color: var(--tok-op); }
+    .var { color: var(--tok-var); }
+    .com { color: var(--tok-com); font-style: italic; }
+
+    @media (max-width: 460px) {
+      body {
+        padding: 6px;
+      }
+      .phone-frame {
+        border-radius: 20px;
+      }
+      .hud-bar {
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        padding: 6px 8px;
+        gap: 6px;
+      }
+      .hud-readout {
+        font-size: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="phone-frame" aria-label="New Year 2027 Dot-Matrix Sunrise Animation">
+    <!-- Top (~66%): Interactive Canvas Scene + Floating HUD -->
+    <section class="scene-region">
+      <canvas id="scene"></canvas>
+
+      <div class="hud-bar" role="region" aria-label="Timeline Controls">
+        <button id="playPauseBtn" class="hud-btn" type="button" title="Play / Pause" aria-label="Pause animation">
+          <svg id="iconPause" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="5" width="4" height="14" rx="1"></rect>
+            <rect x="14" y="5" width="4" height="14" rx="1"></rect>
+          </svg>
+          <svg id="iconPlay" viewBox="0 0 24 24" aria-hidden="true" style="display:none;">
+            <polygon points="7,5 19,12 7,19"></polygon>
+          </svg>
+        </button>
+
+        <button id="replayBtn" class="hud-btn" type="button" title="Replay from 0.0s" aria-label="Replay animation">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 5V2L7 6.5 12 11V8a5 5 0 1 1-4.9 6H5.05A7 7 0 1 0 12 5z"></path>
+          </svg>
+        </button>
+
+        <div class="scrubber-wrap">
+          <input
+            id="scrubber"
+            class="scrubber"
+            type="range"
+            min="0"
+            max="15"
+            step="0.01"
+            value="0"
+            aria-label="Timeline scrubber (0.0s to 15.0s)"
+          />
+        </div>
+
+        <div id="hudReadout" class="hud-readout" aria-live="off">
+          t=0.0s · <span class="year-badge">2026</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom (~34%): Compact Code Inspector Panel -->
+    <section class="code-panel" aria-label="Animation Equations Code Inspector">
+      <header class="code-header">
+        <div class="code-tabs">
+          <span class="traffic-dots" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </span>
+          <span class="code-filename">sunrise_2027.py</span>
+        </div>
+        <span id="phaseBadge" class="code-phase">night</span>
+      </header>
+
+      <div id="codeBody" class="code-body" role="list">
+        <div class="code-line" data-line="ease" role="listitem">
+          <span class="line-num">1</span>
+          <span class="line-src"><span class="var">ease</span> <span class="op">=</span> <span class="kw">lambda</span> <span class="var">x</span><span class="op">:</span> <span class="var">x</span><span class="op">*</span><span class="var">x</span><span class="op">*(</span><span class="num">3</span> <span class="op">-</span> <span class="num">2</span><span class="op">*</span><span class="var">x</span><span class="op">)</span> <span class="com"># smoothstep</span></span>
+        </div>
+        <div class="code-line" data-line="night" role="listitem">
+          <span class="line-num">2</span>
+          <span class="line-src"><span class="var">night</span> <span class="op">=</span> <span class="num">1.0</span> <span class="op">-</span> <span class="fn">ease</span><span class="op">(</span><span class="fn">clamp</span><span class="op">((</span><span class="var">t</span> <span class="op">-</span> <span class="num">1.2</span><span class="op">) /</span> <span class="num">2.4</span><span class="op">))</span></span>
+        </div>
+        <div class="code-line" data-line="year" role="listitem">
+          <span class="line-num">3</span>
+          <span class="line-src"><span class="var">year</span> <span class="op">=</span> <span class="num">2027</span> <span class="kw">if</span> <span class="var">t</span> <span class="op">&gt;=</span> <span class="num">1.9</span> <span class="kw">else</span> <span class="num">2026</span> <span class="com"># morph 1.5..2.6</span></span>
+        </div>
+        <div class="code-line" data-line="sun" role="listitem">
+          <span class="line-num">4</span>
+          <span class="line-src"><span class="var">sun</span> <span class="op">=</span> <span class="fn">ease</span><span class="op">((</span><span class="var">t</span> <span class="op">-</span> <span class="num">2.3</span><span class="op">) /</span> <span class="num">2.9</span><span class="op">)</span> <span class="op">-</span> <span class="num">0.45</span><span class="op">*</span><span class="fn">ease</span><span class="op">((</span><span class="var">t</span> <span class="op">-</span> <span class="num">9.0</span><span class="op">) /</span> <span class="num">6.0</span><span class="op">)</span></span>
+        </div>
+        <div class="code-line" data-line="morning" role="listitem">
+          <span class="line-num">5</span>
+          <span class="line-src"><span class="var">morning</span> <span class="op">=</span> <span class="fn">ease</span><span class="op">((</span><span class="var">t</span> <span class="op">-</span> <span class="num">2.6</span><span class="op">) /</span> <span class="num">3.0</span><span class="op">)</span> <span class="op">*</span> <span class="op">(</span><span class="num">1</span> <span class="op">-</span> <span class="fn">ease</span><span class="op">((</span><span class="var">t</span> <span class="op">-</span> <span class="num">9.4</span><span class="op">) /</span> <span class="num">4.5</span><span class="op">))</span></span>
+        </div>
+        <div class="code-line" data-line="message" role="listitem">
+          <span class="line-num">6</span>
+          <span class="line-src"><span class="var">message</span> <span class="op">=</span> <span class="str">"happy new year"</span> <span class="kw">if</span> <span class="num">3.3</span> <span class="op">&lt;=</span> <span class="var">t</span> <span class="op">&lt;=</span> <span class="num">10.4</span> <span class="kw">else</span> <span class="str">""</span></span>
+        </div>
+        <div class="code-line" data-line="color" role="listitem">
+          <span class="line-num">7</span>
+          <span class="line-src"><span class="var">color</span> <span class="op">=</span> <span class="fn">mix</span><span class="op">(</span><span class="var">sky_night</span><span class="op">,</span> <span class="var">sky_dawn</span><span class="op">,</span> <span class="var">morning</span><span class="op">)</span></span>
+        </div>
+        <div class="code-line" data-line="evening" role="listitem">
+          <span class="line-num">8</span>
+          <span class="line-src"><span class="var">evening</span> <span class="op">=</span> <span class="fn">ease</span><span class="op">((</span><span class="var">t</span> <span class="op">-</span> <span class="num">9.0</span><span class="op">) /</span> <span class="num">6.0</span><span class="op">)</span> <span class="com"># dusk descent</span></span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const DURATION = 15.0;
+
+      // DOM References
+      const canvas = document.getElementById("scene");
+      const ctx = canvas.getContext("2d", { alpha: false });
+      const playPauseBtn = document.getElementById("playPauseBtn");
+      const iconPause = document.getElementById("iconPause");
+      const iconPlay = document.getElementById("iconPlay");
+      const replayBtn = document.getElementById("replayBtn");
+      const scrubber = document.getElementById("scrubber");
+      const hudReadout = document.getElementById("hudReadout");
+      const phaseBadge = document.getElementById("phaseBadge");
+      const codeLines = Array.from(document.querySelectorAll(".code-line"));
+
+      // Offscreen buffer for crisp dot-matrix typography sampling
+      const textBuffer = document.createElement("canvas");
+      const textCtx = textBuffer.getContext("2d");
+
+      // Animation state
+      let t = 0.0;
+      let isPlaying = true;
+      let lastTime = performance.now();
+      let viewW = 0;
+      let viewH = 0;
+      let dpr = 1;
+
+      // Deterministic starfield for night/dusk sky
+      const STARS = Array.from({ length: 64 }, (_, i) => {
+        const s1 = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+        const s2 = Math.sin(i * 269.5 + 183.3) * 43758.5453;
+        const s3 = Math.sin(i * 419.2 + 371.9) * 43758.5453;
+        return {
+          x: s1 - Math.floor(s1),
+          y: (s2 - Math.floor(s2)) * 0.68,
+          r: 0.6 + (s3 - Math.floor(s3)) * 1.1,
+          phase: (s1 - Math.floor(s1)) * Math.PI * 2,
+          speed: 1.2 + (s3 - Math.floor(s3)) * 2.0
+        };
+      });
+
+      // Math Helpers
+      const clamp = (v, min = 0, max = 1) => (v < min ? min : v > max ? max : v);
+      const ease = (x) => {
+        const c = clamp(x, 0, 1);
+        return c * c * (3 - 2 * c);
+      };
+      const smoothstep = (edge0, edge1, x) => ease((x - edge0) / (edge1 - edge0));
+      const lerp = (a, b, f) => a + (b - a) * f;
+
+      function lerpRGB(c1, c2, f) {
+        const k = clamp(f, 0, 1);
+        return [
+          Math.round(lerp(c1[0], c2[0], k)),
+          Math.round(lerp(c1[1], c2[1], k)),
+          Math.round(lerp(c1[2], c2[2], k))
+        ];
+      }
+
+      const rgbStr = (c, a = 1) =>
+        a >= 1 ? `rgb(${c[0]},${c[1]},${c[2]})` : `rgba(${c[0]},${c[1]},${c[2]},${a.toFixed(3)})`;
+
+      // Resize canvas with DPR capped at 2x
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        viewW = Math.max(1, Math.floor(rect.width));
+        viewH = Math.max(1, Math.floor(rect.height));
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        textBuffer.width = Math.max(1, viewW);
+        textBuffer.height = Math.max(1, viewH);
+      }
+
+      // Compute timeline curves for any timestamp t in [0, 15]
+      function computeState(time) {
+        const nightFactor = 1.0 - smoothstep(1.0, 3.6, time);
+        const dawnFactor = smoothstep(1.8, 4.4, time) * (1.0 - smoothstep(8.8, 13.5, time));
+        const dayFactor = smoothstep(3.5, 5.6, time) * (1.0 - smoothstep(8.6, 12.2, time));
+        const eveningFactor = smoothstep(9.0, 15.0, time);
+
+        // Sun rises between t=2.3s..5.2s, holds near peak, slowly descends after t=9.0s
+        const rise = smoothstep(2.3, 5.2, time);
+        const descend = smoothstep(9.0, 15.0, time);
+        const sunProgress = clamp(rise - descend * 0.58, 0, 1);
+
+        // Year morph: 2026 -> 2027 across t=1.5..2.6s, switch readout at t=1.9s
+        const yearMorph = smoothstep(1.5, 2.6, time);
+        const yearLabel = time >= 1.9 ? 2027 : 2026;
+
+        // "happy new year" caption fades in during sunrise peak (3.3s..10.4s)
+        const msgIn = smoothstep(3.3, 4.4, time);
+        const msgOut = 1.0 - smoothstep(9.2, 10.4, time);
+        const msgAlpha = msgIn * msgOut;
+
+        // Active phase & code line for inspector
+        let activeKey = "night";
+        if (time >= 1.5 && time < 2.3) activeKey = "year";
+        else if (time >= 2.3 && time < 3.4) activeKey = "sun";
+        else if (time >= 3.4 && time < 5.5) activeKey = "morning";
+        else if (time >= 5.5 && time < 9.0) activeKey = "message";
+        else if (time >= 9.0 && time < 12.0) activeKey = "evening";
+        else if (time >= 12.0) activeKey = "color";
+
+        return {
+          nightFactor,
+          dawnFactor,
+          dayFactor,
+          eveningFactor,
+          sunProgress,
+          yearMorph,
+          yearLabel,
+          msgAlpha,
+          activeKey
+        };
+      }
+
+      // Draw a dot-matrix sampled text string onto the main canvas
+      function drawDotMatrixText(text, centerX, centerY, fontSize, dotColor, glowColor, alpha, dotStep) {
+        if (alpha <= 0.01) return;
+
+        textCtx.clearRect(0, 0, viewW, viewH);
+        textCtx.save();
+        textCtx.font = `800 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+        textCtx.textAlign = "center";
+        textCtx.textBaseline = "middle";
+        textCtx.fillStyle = "#ffffff";
+        textCtx.fillText(text, centerX, centerY);
+        textCtx.restore();
+
+        const boxW = Math.min(viewW, Math.ceil(fontSize * text.length * 0.78));
+        const boxH = Math.min(viewH, Math.ceil(fontSize * 1.35));
+        const startX = Math.max(0, Math.floor(centerX - boxW / 2));
+        const startY = Math.max(0, Math.floor(centerY - boxH / 2));
+        const readW = Math.min(viewW - startX, boxW);
+        const readH = Math.min(viewH - startY, boxH);
+        if (readW <= 0 || readH <= 0) return;
+
+        const img = textCtx.getImageData(startX, startY, readW, readH).data;
+        const radius = Math.max(1.05, dotStep * 0.37);
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.shadowColor = glowColor;
+        ctx.shadowBlur = Math.max(4, dotStep * 2.2);
+        ctx.fillStyle = dotColor;
+
+        ctx.beginPath();
+        for (let y = 0; y < readH; y += dotStep) {
+          const rowOffset = y * readW;
+          for (let x = 0; x < readW; x += dotStep) {
+            const a = img[(rowOffset + x) * 4 + 3];
+            if (a > 95) {
+              const px = startX + x;
+              const py = startY + y;
+              ctx.moveTo(px + radius, py);
+              ctx.arc(px, py, radius, 0, Math.PI * 2);
+            }
+          }
+        }
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Draw coastal foreground hill + two seated silhouettes
+      function drawForeground(horizonY, silhouetteTint) {
+        const w = viewW;
+        const h = viewH;
+        const baseColor = rgbStr(silhouetteTint);
+
+        // Coastal hill / grass strip
+        ctx.save();
+        ctx.fillStyle = baseColor;
+        ctx.beginPath();
+        ctx.moveTo(0, h);
+        ctx.lineTo(0, h * 0.875);
+        ctx.bezierCurveTo(w * 0.22, h * 0.845, w * 0.48, h * 0.858, w * 0.72, h * 0.848);
+        ctx.bezierCurveTo(w * 0.86, h * 0.842, w * 0.94, h * 0.856, w, h * 0.865);
+        ctx.lineTo(w, h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Subtle grass blades along the ridge
+        ctx.strokeStyle = baseColor;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        for (let x = 6; x < w; x += 9) {
+          const ridgeY =
+            h * 0.858 -
+            Math.sin((x / w) * Math.PI * 2.2) * (h * 0.009) -
+            Math.cos((x / w) * Math.PI * 5.0) * (h * 0.003);
+          const tilt = Math.sin(x * 0.37) * 3.5;
+          const len = 4 + ((x * 13) % 6);
+          ctx.moveTo(x, ridgeY + 4);
+          ctx.lineTo(x + tilt, ridgeY - len);
+        }
+        ctx.stroke();
+
+        // Two seated human silhouettes facing the horizon
+        const drawPerson = (cx, baseY, scale, lean) => {
+          ctx.save();
+          ctx.translate(cx, baseY);
+          ctx.scale(scale, scale);
+          ctx.fillStyle = baseColor;
+
+          // Torso
+          ctx.beginPath();
+          ctx.moveTo(-8, 0);
+          ctx.quadraticCurveTo(-9, -18, -5 + lean, -28);
+          ctx.quadraticCurveTo(0 + lean, -31, 6 + lean, -27);
+          ctx.quadraticCurveTo(9, -16, 8, 0);
+          ctx.closePath();
+          ctx.fill();
+
+          // Head
+          ctx.beginPath();
+          ctx.arc(1 + lean * 1.1, -35, 6.2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Bent knees / legs resting on hill
+          ctx.beginPath();
+          ctx.moveTo(4, -3);
+          ctx.quadraticCurveTo(14, -7, 17, 2);
+          ctx.lineTo(-4, 3);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.restore();
+        };
+
+        const personBaseY = h * 0.862;
+        const pScale = Math.max(0.78, Math.min(1.15, w / 380));
+        drawPerson(w * 0.43, personBaseY, pScale, 1.4);
+        drawPerson(w * 0.525, personBaseY + 1, pScale * 0.96, -1.2);
+
+        ctx.restore();
+      }
+
+      // Main Scene Render
+      function renderScene(time) {
+        const w = viewW;
+        const h = viewH;
+        const horizonY = h * 0.68;
+        const s = computeState(time);
+
+        // Sky palette interpolation: Night -> Dawn/Morning -> Dusk
+        const skyTopNight = [8, 12, 28];
+        const skyTopDawn = [44, 72, 128];
+        const skyTopDusk = [20, 22, 46];
+
+        const skyHorizNight = [18, 25, 52];
+        const skyHorizDawn = [245, 162, 92];
+        const skyHorizDusk = [132, 68, 72];
+
+        let skyTop = lerpRGB(skyTopNight, skyTopDawn, s.dawnFactor);
+        skyTop = lerpRGB(skyTop, skyTopDusk, s.eveningFactor * 0.85);
+
+        let skyHoriz = lerpRGB(skyHorizNight, skyHorizDawn, s.dawnFactor);
+        skyHoriz = lerpRGB(skyHoriz, skyHorizDusk, s.eveningFactor * 0.82);
+
+        // 1. Sky Gradient
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+        skyGrad.addColorStop(0, rgbStr(skyTop));
+        skyGrad.addColorStop(0.62, rgbStr(lerpRGB(skyTop, skyHoriz, 0.58)));
+        skyGrad.addColorStop(1, rgbStr(skyHoriz));
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, w, horizonY + 1);
+
+        // 2. Stars (visible at night and fading back in at late dusk)
+        const starVisibility = clamp(s.nightFactor + s.eveningFactor * 0.65, 0, 1);
+        if (starVisibility > 0.02) {
+          ctx.save();
+          for (let i = 0; i < STARS.length; i++) {
+            const st = STARS[i];
+            const twinkle = 0.55 + 0.45 * Math.sin(time * st.speed + st.phase);
+            ctx.fillStyle = `rgba(235, 242, 255, ${(starVisibility * twinkle * 0.8).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.arc(st.x * w, st.y * horizonY, st.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 3. Sun & Radial Glow (rises to horizonY * 0.63 around t=2.3..5.2s)
+        const sunX = w * 0.5;
+        const sunStartY = horizonY + 26;
+        const sunPeakY = horizonY * 0.63;
+        const sunY = lerp(sunStartY, sunPeakY, s.sunProgress);
+        const sunRadius = Math.max(20, Math.min(34, w * 0.072));
+        const sunGlowAlpha = clamp(0.18 + s.sunProgress * 0.82, 0, 1);
+
+        if (sunGlowAlpha > 0.02) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(0, 0, w, horizonY);
+          ctx.clip();
+
+          const glowRadius = sunRadius * (4.2 + s.sunProgress * 2.4);
+          const glowGrad = ctx.createRadialGradient(sunX, sunY, sunRadius * 0.2, sunX, sunY, glowRadius);
+          const glowCore = lerpRGB([255, 210, 130], [255, 145, 84], s.eveningFactor * 0.65);
+          glowGrad.addColorStop(0, rgbStr(glowCore, 0.72 * sunGlowAlpha));
+          glowGrad.addColorStop(0.35, rgbStr([250, 165, 85], 0.34 * sunGlowAlpha));
+          glowGrad.addColorStop(1, "rgba(250, 165, 85, 0)");
+          ctx.fillStyle = glowGrad;
+          ctx.beginPath();
+          ctx.arc(sunX, sunY, glowRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Sun disc
+          const discGrad = ctx.createRadialGradient(sunX, sunY - sunRadius * 0.2, 2, sunX, sunY, sunRadius);
+          discGrad.addColorStop(0, "#fff8e6");
+          discGrad.addColorStop(0.65, "#ffd27d");
+          discGrad.addColorStop(1, rgbStr(lerpRGB([255, 166, 77], [238, 108, 72], s.eveningFactor * 0.7)));
+          ctx.fillStyle = discGrad;
+          ctx.beginPath();
+          ctx.arc(sunX, sunY, sunRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+        }
+
+        // 4. Ocean Gradient & Animated Shimmer Lines
+        const seaTopNight = [11, 18, 38];
+        const seaTopDawn = [44, 66, 98];
+        const seaTopDusk = [28, 30, 52];
+
+        const seaBotNight = [6, 9, 18];
+        const seaBotDawn = [14, 24, 42];
+        const seaBotDusk = [10, 12, 22];
+
+        let seaTop = lerpRGB(seaTopNight, seaTopDawn, s.dawnFactor);
+        seaTop = lerpRGB(seaTop, seaTopDusk, s.eveningFactor * 0.85);
+        let seaBot = lerpRGB(seaBotNight, seaBotDawn, s.dawnFactor);
+        seaBot = lerpRGB(seaBot, seaBotDusk, s.eveningFactor * 0.85);
+
+        const seaGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+        seaGrad.addColorStop(0, rgbStr(seaTop));
+        seaGrad.addColorStop(1, rgbStr(seaBot));
+        ctx.fillStyle = seaGrad;
+        ctx.fillRect(0, horizonY, w, h - horizonY);
+
+        // Horizon sheen
+        ctx.fillStyle = rgbStr(skyHoriz, 0.45);
+        ctx.fillRect(0, horizonY, w, 1.5);
+
+        // Animated golden/amber reflection shimmer lines aligned under the sun
+        const shimmerStrength = clamp(0.14 + s.sunProgress * 0.86, 0, 1);
+        if (shimmerStrength > 0.05) {
+          ctx.save();
+          const seaDepth = h * 0.86 - horizonY;
+          const rows = 20;
+          for (let i = 0; i < rows; i++) {
+            const p = i / (rows - 1);
+            const y = horizonY + 4 + Math.pow(p, 1.32) * (seaDepth - 6);
+            const wave = Math.sin(time * 2.7 + i * 1.45);
+            const sway = Math.cos(time * 1.9 + i * 0.9) * (6 + p * 12);
+            const lineW = (18 + (1 - p) * 58) * (0.72 + 0.28 * wave);
+            const alpha = (1 - p * 0.68) * shimmerStrength * (0.45 + 0.35 * Math.abs(wave));
+            const shimmerColor = lerpRGB([255, 214, 130], [250, 146, 78], p * 0.7 + s.eveningFactor * 0.3);
+
+            ctx.fillStyle = rgbStr(shimmerColor, alpha);
+            ctx.fillRect(sunX - lineW * 0.5 + sway, y, lineW, Math.max(1.2, 2.4 - p * 1.0));
+          }
+          ctx.restore();
+        }
+
+        // 5. Dot-Matrix Typography ("2026" -> "2027" and "happy new year")
+        const yearFontSize = Math.round(Math.min(w * 0.23, 88));
+        const dotStep = Math.max(3, Math.round(w / 115));
+        const yearCenterY = horizonY * 0.36;
+
+        // Contrast-aware dot colors across night & daylight
+        const dayBrightness = s.dawnFactor * (1 - s.eveningFactor * 0.5);
+        const yearColor = rgbStr(lerpRGB([236, 244, 255], [255, 248, 232], dayBrightness));
+        const yearGlow = rgbStr(lerpRGB([130, 170, 255], [255, 178, 86], dayBrightness), 0.75);
+
+        if (s.yearMorph <= 0.01) {
+          drawDotMatrixText("2026", w * 0.5, yearCenterY, yearFontSize, yearColor, yearGlow, 0.95, dotStep);
+        } else if (s.yearMorph >= 0.99) {
+          drawDotMatrixText("2027", w * 0.5, yearCenterY, yearFontSize, yearColor, yearGlow, 0.98, dotStep);
+        } else {
+          // Cross-morph 2026 -> 2027
+          const outAlpha = (1 - s.yearMorph) * 0.95;
+          const inAlpha = s.yearMorph * 0.98;
+          drawDotMatrixText(
+            "2026",
+            w * 0.5,
+            yearCenterY - s.yearMorph * 6,
+            yearFontSize,
+            yearColor,
+            yearGlow,
+            outAlpha,
+            dotStep
+          );
+          drawDotMatrixText(
+            "2027",
+            w * 0.5,
+            yearCenterY + (1 - s.yearMorph) * 6,
+            yearFontSize,
+            yearColor,
+            yearGlow,
+            inAlpha,
+            dotStep
+          );
+        }
+
+        // "happy new year" caption fading in during sunrise peak (t ≈ 3.3s–10.4s)
+        if (s.msgAlpha > 0.01) {
+          const msgFontSize = Math.round(Math.min(w * 0.068, 26));
+          const msgStep = Math.max(2, Math.round(dotStep * 0.7));
+          const msgY = yearCenterY + yearFontSize * 0.68;
+          drawDotMatrixText(
+            "happy new year",
+            w * 0.5,
+            msgY,
+            msgFontSize,
+            rgbStr([255, 240, 212]),
+            "rgba(255, 180, 90, 0.7)",
+            s.msgAlpha * 0.95,
+            msgStep
+          );
+        }
+
+        // 6. Subtle Horizontal Scanlines across the frame
+        ctx.save();
+        ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
+        for (let y = 0; y < h; y += 3) {
+          ctx.fillRect(0, y, w, 1);
+        }
+        ctx.restore();
+
+        // 7. Foreground Silhouette (always crisp in front of sun & water reflections)
+        const silTint = lerpRGB([7, 9, 15], [14, 15, 24], s.dawnFactor * 0.4);
+        drawForeground(horizonY, silTint);
+
+        // 8. Sync HUD & Code Inspector
+        updateUI(time, s);
+      }
+
+      // Update HUD readout, scrubber progress, and active code line
+      function updateUI(time, state) {
+        scrubber.value = time.toFixed(2);
+        const pct = ((time / DURATION) * 100).toFixed(2);
+        scrubber.style.setProperty("--progress", `${pct}%`);
+
+        hudReadout.innerHTML = `t=${time.toFixed(1)}s · <span class="year-badge">${state.yearLabel}</span>`;
+        phaseBadge.textContent = state.activeKey;
+
+        for (let i = 0; i < codeLines.length; i++) {
+          const el = codeLines[i];
+          const isMatch = el.dataset.line === state.activeKey;
+          el.classList.toggle("active", isMatch);
+        }
+      }
+
+      function setPlaying(playing) {
+        isPlaying = playing;
+        iconPause.style.display = isPlaying ? "block" : "none";
+        iconPlay.style.display = isPlaying ? "none" : "block";
+        playPauseBtn.setAttribute("aria-label", isPlaying ? "Pause animation" : "Play animation");
+      }
+
+      // Controls
+      playPauseBtn.addEventListener("click", () => {
+        setPlaying(!isPlaying);
+      });
+
+      replayBtn.addEventListener("click", () => {
+        t = 0.0;
+        setPlaying(true);
+        renderScene(t);
+      });
+
+      scrubber.addEventListener("input", (e) => {
+        setPlaying(false);
+        t = clamp(parseFloat(e.target.value) || 0, 0, DURATION);
+        renderScene(t);
+      });
+
+      // Animation loop with delta-time clamping (dt <= 0.05s)
+      function tick(now) {
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        if (isPlaying) {
+          t = (t + dt) % DURATION;
+          renderScene(t);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      // Initialize
+      window.addEventListener("resize", () => {
+        resizeCanvas();
+        renderScene(t);
+      });
+
+      resizeCanvas();
+      renderScene(t);
+      requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>
